@@ -140,7 +140,3 @@ Open `http://localhost:3000` in your browser.
 3. Navigate to `/login` on the frontend and sign in with your configured admin email and password.
 
 ---
-
-## Screenshots
-
-_Add screenshots of the Customer Portal, Live Tracking Map, Condition Video Review, Mechanic Dashboard, and Admin Operations Portal here._
