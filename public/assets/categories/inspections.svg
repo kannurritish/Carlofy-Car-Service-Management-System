@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <rect width="120" height="120" rx="28" fill="#0d1119"/>
+  <rect x="2" y="2" width="116" height="116" rx="26" stroke="#c084fc" stroke-opacity="0.35" stroke-width="2"/>
+  <circle cx="60" cy="54" r="30" fill="#c084fc" fill-opacity="0.12" stroke="#c084fc" stroke-opacity="0.5" stroke-width="2"/>
+  <text x="60" y="61" text-anchor="middle" fill="#c084fc" font-family="Arial, sans-serif" font-weight="900" font-size="22" letter-spacing="1">CHK</text>
+  <rect x="34" y="96" width="52" height="4" rx="2" fill="#c084fc" fill-opacity="0.55"/>
+</svg>

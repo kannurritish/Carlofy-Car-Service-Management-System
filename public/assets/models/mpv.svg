@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 130" fill="none">
+  <defs>
+    <linearGradient id="g-mpv" x1="0" y1="0" x2="240" y2="130" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#111622"/>
+      <stop offset="100%" stop-color="#07090e"/>
+    </linearGradient>
+  </defs>
+  <rect width="240" height="130" rx="18" fill="url(#g-mpv)"/>
+  <ellipse cx="120" cy="108" rx="88" ry="8" fill="#d9ff3f" fill-opacity="0.14"/>
+  <path d="M26 88 L44 48 Q54 40 80 40 L178 40 Q196 42 206 66 L218 78 L218 102 L22 102 L22 92 Z" fill="#1a2234" stroke="#d9ff3f" stroke-width="2.5" stroke-linejoin="round"/>
+  <circle cx="66" cy="102" r="15" fill="#08090c" stroke="#cbd5e1" stroke-width="3"/>
+  <circle cx="66" cy="102" r="6" fill="#d9ff3f"/>
+  <circle cx="176" cy="102" r="15" fill="#08090c" stroke="#cbd5e1" stroke-width="3"/>
+  <circle cx="176" cy="102" r="6" fill="#d9ff3f"/>
+  <text x="16" y="24" fill="#d9ff3f" font-family="Arial, sans-serif" font-weight="900" font-size="10" letter-spacing="2">MPV</text>
+</svg>
