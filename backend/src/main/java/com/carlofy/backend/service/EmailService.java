@@ -1,5 +1,6 @@
 package com.carlofy.backend.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
@@ -26,7 +27,7 @@ import java.util.Map;
 public class EmailService {
 
     private static final Logger log = LoggerFactory.getLogger(EmailService.class);
-    private static final String BREVO_ENDPOINT = "https://api.brevo.com/v3/smtp/email";
+    private static final String RESEND_ENDPOINT = "https://api.resend.com/emails";
 
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
@@ -36,10 +37,10 @@ public class EmailService {
     @Autowired(required = false)
     private JavaMailSender mailSender;
 
-    @Value("${app.email.brevo-api-key:}")
-    private String brevoApiKey;
+    @Value("${app.email.resend-api-key:}")
+    private String resendApiKey;
 
-    @Value("${app.email.from:}")
+    @Value("${app.email.from:Carlofy <onboarding@resend.dev>}")
     private String emailFrom;
 
     @Value("${spring.mail.username:}")
@@ -75,53 +76,64 @@ public class EmailService {
     }
 
     private void sendEmail(String toEmail, String subject, String htmlContent) {
-        if (StringUtils.hasText(brevoApiKey)) {
-            sendViaBrevo(toEmail, subject, htmlContent);
+        if (StringUtils.hasText(resendApiKey)) {
+            sendViaResend(toEmail, subject, htmlContent);
             return;
         }
         sendViaSmtp(toEmail, subject, htmlContent);
     }
 
-    private void sendViaBrevo(String toEmail, String subject, String htmlContent) {
-        String senderEmail = extractAddress(StringUtils.hasText(emailFrom) ? emailFrom : smtpUsername);
-        if (!StringUtils.hasText(senderEmail)) {
-            throw new RuntimeException("EMAIL_FROM is not configured for Brevo email delivery.");
-        }
-        String senderName = extractName(emailFrom);
+    private void sendViaResend(String toEmail, String subject, String htmlContent) {
+        String from = StringUtils.hasText(emailFrom) ? emailFrom.trim() : "Carlofy <onboarding@resend.dev>";
         try {
             String payload = objectMapper.writeValueAsString(Map.of(
-                    "sender", Map.of("name", senderName, "email", senderEmail),
-                    "to", List.of(Map.of("email", toEmail)),
+                    "from", from,
+                    "to", List.of(toEmail),
                     "subject", subject,
-                    "htmlContent", htmlContent
+                    "html", htmlContent
             ));
 
             HttpRequest req = HttpRequest.newBuilder()
-                    .uri(URI.create(BREVO_ENDPOINT))
+                    .uri(URI.create(RESEND_ENDPOINT))
                     .timeout(Duration.ofSeconds(15))
-                    .header("api-key", brevoApiKey.trim())
+                    .header("Authorization", "Bearer " + resendApiKey.trim())
                     .header("Content-Type", "application/json")
-                    .header("Accept", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(payload))
                     .build();
 
             HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
             if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-                log.error("Brevo API error sending email to {} (HTTP {}): {}", toEmail, resp.statusCode(), resp.body());
-                throw new RuntimeException("Brevo API rejected email (HTTP " + resp.statusCode() + "): " + resp.body());
+                String errName = "";
+                String errMessage = resp.body();
+                try {
+                    JsonNode node = objectMapper.readTree(resp.body());
+                    errName = node.path("name").asText("");
+                    if (node.hasNonNull("message")) {
+                        errMessage = node.path("message").asText(resp.body());
+                    }
+                } catch (Exception ignored) {}
+
+                log.error("Resend API error sending email to {} (HTTP {}, name='{}'): {}",
+                        toEmail, resp.statusCode(), errName, errMessage);
+
+                if (errMessage != null && errMessage.toLowerCase().contains("only send testing emails to your own email address")) {
+                    throw new RuntimeException(
+                            "Resend test sender (onboarding@resend.dev) can only deliver to the email address registered on your Resend account.");
+                }
+                throw new RuntimeException("Email delivery failed via Resend: " + errMessage);
             }
-            log.info("Email sent via Brevo to {} (HTTP {})", toEmail, resp.statusCode());
+            log.info("Email sent via Resend to {} (HTTP {})", toEmail, resp.statusCode());
         } catch (RuntimeException ex) {
             throw ex;
         } catch (Exception ex) {
-            log.error("Brevo API request failed for {}: {}", toEmail, ex.getMessage(), ex);
-            throw new RuntimeException("Failed to send email via Brevo: " + ex.getMessage(), ex);
+            log.error("Resend API request failed for {}: {}", toEmail, ex.getMessage(), ex);
+            throw new RuntimeException("Failed to send email via Resend: " + ex.getMessage(), ex);
         }
     }
 
     private void sendViaSmtp(String toEmail, String subject, String htmlContent) {
         if (mailSender == null) {
-            throw new RuntimeException("Email delivery is not configured (set BREVO_API_KEY or SMTP settings).");
+            throw new RuntimeException("Email delivery is not configured (set RESEND_API_KEY or SMTP settings).");
         }
         try {
             MimeMessage message = mailSender.createMimeMessage();
@@ -140,22 +152,12 @@ public class EmailService {
     }
 
     private String extractAddress(String from) {
-        if (!StringUtils.hasText(from)) return "";
+        if (!StringUtils.hasText(from)) return "onboarding@resend.dev";
         int lt = from.indexOf('<');
         int gt = from.indexOf('>');
         if (lt >= 0 && gt > lt) {
             return from.substring(lt + 1, gt).trim();
         }
         return from.trim();
-    }
-
-    private String extractName(String from) {
-        if (!StringUtils.hasText(from)) return "Carlofy Support";
-        int lt = from.indexOf('<');
-        if (lt > 0) {
-            String name = from.substring(0, lt).trim();
-            if (StringUtils.hasText(name)) return name;
-        }
-        return "Carlofy Support";
     }
 }
