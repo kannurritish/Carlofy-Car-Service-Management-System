@@ -31,17 +31,28 @@ export const ForgotPasswordPage = () => {
     };
   }, [step, timeLeft]);
 
+  const extractError = (err: any, fallback: string) => {
+    if (err.code === 'ECONNABORTED') {
+      return 'Server took too long to respond. Please try again.';
+    }
+    const data = err.response?.data;
+    if (typeof data === 'string' && data.trim()) return data;
+    if (data?.message) return data.message;
+    return fallback;
+  };
+
   const handleRequestOtp = async (e: FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError('');
     
     try {
-      await api.post('/auth/forgot-password', { email });
+      await api.post('/auth/forgot-password', { email }, { timeout: 90000 });
       setStep('verify');
       setTimeLeft(100);
     } catch (err: any) {
-      setError(err.response?.data || 'Failed to send OTP. Please try again.');
+      setError(extractError(err, 'Failed to send OTP. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -69,11 +80,11 @@ export const ForgotPasswordPage = () => {
     setOtp('');
     
     try {
-      await api.post('/auth/forgot-password', { email });
+      await api.post('/auth/forgot-password', { email }, { timeout: 90000 });
       setTimeLeft(100);
       alert('A new verification code has been sent to your email.');
     } catch (err: any) {
-      setError(err.response?.data || 'Failed to resend OTP. Please try again.');
+      setError(extractError(err, 'Failed to resend OTP. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -184,6 +195,11 @@ export const ForgotPasswordPage = () => {
                 disabled={loading}
               />
             </div>
+            {loading && (
+              <p className="text-xs font-bold text-accent text-center animate-pulse">
+                Sending code, the server may take a moment...
+              </p>
+            )}
             <button type="submit" className="btn-primary w-full" disabled={loading}>
               {loading ? 'Sending Code...' : 'Send Verification Code'}
             </button>

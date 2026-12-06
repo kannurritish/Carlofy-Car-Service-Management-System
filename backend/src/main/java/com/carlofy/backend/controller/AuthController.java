@@ -144,10 +144,13 @@ public class AuthController {
 
         try {
             emailService.sendOtpEmail(email, otp);
-            return ResponseEntity.ok("OTP sent successfully");
+            return ResponseEntity.ok(Map.of("message", "OTP sent successfully"));
         } catch (Exception e) {
             System.err.println("Failed to send OTP to " + email + ": " + e.getMessage());
-            return ResponseEntity.internalServerError().body("Failed to send OTP: " + e.getMessage());
+            return ResponseEntity.status(502).body(Map.of(
+                    "message", "Failed to send OTP email. Please try again shortly.",
+                    "error", e.getMessage() != null ? e.getMessage() : "Email delivery failed"
+            ));
         }
     }
 
