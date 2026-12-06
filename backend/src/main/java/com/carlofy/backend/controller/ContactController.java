@@ -2,7 +2,6 @@ package com.carlofy.backend.controller;
 
 import com.carlofy.backend.model.ContactMessage;
 import com.carlofy.backend.repository.ContactMessageRepository;
-import com.carlofy.backend.service.EmailService;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -21,7 +20,6 @@ import org.springframework.web.bind.annotation.RestController;
 public class ContactController {
 
     private final ContactMessageRepository contactMessageRepository;
-    private final EmailService emailService;
 
     @PostMapping
     public ResponseEntity<?> submitContactForm(@RequestBody ContactRequest request) {
@@ -34,19 +32,6 @@ public class ContactController {
                 .build();
         
         contactMessageRepository.save(message);
-
-        // Send email notification to admin
-        try {
-            emailService.sendContactInquiry(
-                request.getName(), 
-                request.getEmail(), 
-                request.getSubject(), 
-                request.getMessage()
-            );
-        } catch (Exception e) {
-            // Log error but don't fail the request since it's already saved to DB
-            System.err.println("Email notification failed: " + e.getMessage());
-        }
 
         return ResponseEntity.ok("Contact inquiry received successfully");
     }

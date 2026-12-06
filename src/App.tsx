@@ -2,7 +2,6 @@ import { useState, useEffect, lazy, Suspense, Component } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { User } from './types';
 import { ProtectedRoute, getDashboardPath } from './components/ProtectedRoute';
-import { ForcePasswordChangeModal } from './components/ForcePasswordChangeModal';
 import { LoginPage } from './pages/LoginPage';
 
 class AppErrorBoundary extends Component {
@@ -74,6 +73,7 @@ const ContactPage = lazy(() => import('./pages/ContactPage').then(m => ({ defaul
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage').then(m => ({ default: m.PrivacyPolicyPage })));
 const TermsConditionsPage = lazy(() => import('./pages/TermsConditionsPage').then(m => ({ default: m.TermsConditionsPage })));
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage').then(m => ({ default: m.ForgotPasswordPage })));
+const ChangePasswordPage = lazy(() => import('./pages/ChangePasswordPage').then(m => ({ default: m.ChangePasswordPage })));
 
 export default function App() {
   const [user, setUser] = useState<User | null>(parseStoredUser);
@@ -110,37 +110,50 @@ export default function App() {
               <Routes>
                 {/* Landing Page */}
                 <Route path="/" element={
-                  hasValidRole ? <Navigate to={getDashboardPath(user!.role)} replace /> : <LandingPage />
+                  hasValidRole ? <Navigate to={user!.mustChangePassword ? '/change-password' : getDashboardPath(user!.role)} replace /> : <LandingPage />
                 } />
 
                 {/* Role Selection (Customer & Admin only) */}
                 <Route path="/role-selection" element={
-                  hasValidRole ? <Navigate to={getDashboardPath(user!.role)} replace /> : (
+                  hasValidRole ? <Navigate to={user!.mustChangePassword ? '/change-password' : getDashboardPath(user!.role)} replace /> : (
                     <RoleSelectionPage onSelectRole={(role) => setSelectedRole(role)} />
                   )
                 } />
 
                 {/* Login (redirects to Customer, Mechanic, or Admin dashboard by role) */}
                 <Route path="/login" element={
-                  hasValidRole ? <Navigate to={getDashboardPath(user!.role)} replace /> : (
+                  hasValidRole ? <Navigate to={user!.mustChangePassword ? '/change-password' : getDashboardPath(user!.role)} replace /> : (
                     <LoginPage role={selectedRole || undefined} />
                   )
                 } />
 
                 {/* Hidden staff login route (not linked from any public page) */}
                 <Route path="/staff/login" element={
-                  hasValidRole ? <Navigate to={getDashboardPath(user!.role)} replace /> : (
+                  hasValidRole ? <Navigate to={user!.mustChangePassword ? '/change-password' : getDashboardPath(user!.role)} replace /> : (
                     <LoginPage isStaffLogin />
                   )
                 } />
 
                 {/* Customer-only Public Registration */}
                 <Route path="/register" element={
-                  hasValidRole ? <Navigate to={getDashboardPath(user!.role)} replace /> : <RegisterPage />
+                  hasValidRole ? <Navigate to={user!.mustChangePassword ? '/change-password' : getDashboardPath(user!.role)} replace /> : <RegisterPage />
                 } />
 
               {/* Forgot Password */}
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+
+              {/* Forced Change Password */}
+              <Route path="/change-password" element={
+                user ? (
+                  user.mustChangePassword ? (
+                    <ChangePasswordPage user={user} onUpdated={(u) => setUser(u)} onLogout={handleLogout} />
+                  ) : (
+                    <Navigate to={getDashboardPath(user.role)} replace />
+                  )
+                ) : (
+                  <Navigate to="/login" replace />
+                )
+              } />
 
               {/* Static Pages */}
               <Route path="/about" element={<AboutPage />} />
@@ -185,13 +198,6 @@ export default function App() {
             </Routes>
           </Suspense>
         </main>
-        {user && user.mustChangePassword && (
-          <ForcePasswordChangeModal
-            user={user}
-            onUpdated={(updated) => setUser(updated)}
-            onLogout={handleLogout}
-          />
-        )}
       </div>
       </Router>
     </AppErrorBoundary>

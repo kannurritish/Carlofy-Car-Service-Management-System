@@ -25,6 +25,9 @@ export const ProtectedRoute = ({ user, allowedRoles, children }: ProtectedRouteP
   if (!user) {
     return <Navigate to="/login" replace />;
   }
+  if (user.mustChangePassword && !window.location.pathname.endsWith('/change-password')) {
+    return <Navigate to="/change-password" replace />;
+  }
   if (!allowedRoles.includes(user.role)) {
     return <Navigate to={getDashboardPath(user.role)} replace />;
   }

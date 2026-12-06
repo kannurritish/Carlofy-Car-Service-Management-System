@@ -9,12 +9,8 @@ import com.carlofy.backend.exception.ResourceNotFoundException;
 import com.carlofy.backend.model.*;
 import com.carlofy.backend.repository.*;
 import com.carlofy.backend.security.CustomUserDetails;
-import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -55,9 +51,6 @@ public class CustomerRescheduleRebookService {
     private final NotificationRepository notificationRepository;
     private final UserRepository userRepository;
     private final JobUpdateRepository jobUpdateRepository;
-
-    @Autowired(required = false)
-    private JavaMailSender mailSender;
 
     @Value("${app.reschedule.min-hours-before-slot:2}")
     private int minHoursBeforeSlot = 2;
@@ -552,32 +545,6 @@ public class CustomerRescheduleRebookService {
         if (smsEnabled && StringUtils.hasText(customer.getPhone())) {
             System.out.printf("[SMS RESCHEDULE] To %s: %s%n", customer.getPhone(), summary);
         }
-
-        if (mailSender != null && StringUtils.hasText(mailUsername) && StringUtils.hasText(customer.getEmail())) {
-            try {
-                MimeMessage message = mailSender.createMimeMessage();
-                MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-                helper.setFrom(mailUsername, "Carlofy Support");
-                helper.setTo(customer.getEmail());
-                helper.setSubject("Carlofy Booking Rescheduled • SR-" + sr.getId());
-                helper.setText(
-                        "<div style='font-family:sans-serif;max-width:480px;margin:auto;padding:24px;background:#08090c;color:#fff;border:1px solid #222;border-radius:16px;'>"
-                                + "<h2 style='color:#d9ff3f;font-style:italic;margin:0 0 10px;'>BOOKING RESCHEDULED • SR-" + sr.getId() + "</h2>"
-                                + "<p style='color:#cbd5e1;font-size:14px;line-height:1.6;'>" + escapeHtml(summary) + "</p>"
-                                + "</div>",
-                        true
-                );
-                mailSender.send(message);
-            } catch (Exception ex) {
-                System.err.println("[EMAIL RESCHEDULE WARNING] Failed to notify customer "
-                        + customer.getEmail() + ": " + ex.getMessage());
-            }
-        }
-    }
-
-    private String escapeHtml(String s) {
-        if (s == null) return "";
-        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     public record EligibilityResult(boolean allowed, String reason) {}

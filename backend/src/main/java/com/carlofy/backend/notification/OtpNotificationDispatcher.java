@@ -14,7 +14,6 @@ import java.time.LocalDateTime;
 public class OtpNotificationDispatcher {
 
     private final SmsOtpProvider smsOtpProvider;
-    private final EmailOtpSender emailOtpSender;
     private final NotificationRepository notificationRepository;
 
     @Value("${app.otp.dev-console-log:true}")
@@ -67,9 +66,6 @@ public class OtpNotificationDispatcher {
 
         if (smsOtpProvider.isConfigured() && smsOtpProvider.sendOtp(payload)) {
             return smsOtpProvider.channelName();
-        }
-        if (emailOtpSender.isConfigured() && emailOtpSender.sendOtp(payload)) {
-            return emailOtpSender.channelName();
         }
         return "IN_APP";
     }

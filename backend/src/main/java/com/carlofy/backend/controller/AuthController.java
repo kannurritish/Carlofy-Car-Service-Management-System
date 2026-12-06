@@ -5,11 +5,13 @@ import com.carlofy.backend.dto.LoginRequest;
 import com.carlofy.backend.dto.RegisterRequest;
 import com.carlofy.backend.exception.BadRequestException;
 import com.carlofy.backend.exception.ForbiddenException;
+import com.carlofy.backend.model.PasswordResetRequest;
 import com.carlofy.backend.model.User;
+import com.carlofy.backend.repository.PasswordResetRequestRepository;
 import com.carlofy.backend.repository.UserRepository;
 import com.carlofy.backend.security.CustomUserDetails;
 import com.carlofy.backend.security.JwtTokenProvider;
-import com.carlofy.backend.service.EmailService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -19,21 +21,33 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
 public class AuthController {
 
+    private static final Pattern EMAIL_PATTERN =
+            Pattern.compile("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
+    private static final int MAX_RESET_REQUESTS_PER_HOUR = 5;
+    private static final long ONE_HOUR_MS = 60L * 60L * 1000L;
+    private final Map<String, Deque<Long>> forgotPasswordIpBuckets = new ConcurrentHashMap<>();
+
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;
+    private final PasswordResetRequestRepository passwordResetRequestRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider tokenProvider;
-    private final EmailService emailService;
 
     private boolean isValidPassword(String password) {
         if (password == null || password.length() < 8) return false;
@@ -129,93 +143,64 @@ public class AuthController {
     }
 
     @PostMapping("/forgot-password")
-    public ResponseEntity<?> forgotPassword(@RequestBody Map<String, String> request) {
-        String email = request.get("email");
-
-        User user = userRepository.findByEmail(email).orElse(null);
-        if (user == null) {
-            throw new BadRequestException("Account with this email does not exist.");
+    public ResponseEntity<?> forgotPassword(
+            @RequestBody Map<String, String> request,
+            HttpServletRequest httpRequest
+    ) {
+        String rawEmail = request != null ? request.get("email") : null;
+        if (!StringUtils.hasText(rawEmail) || !EMAIL_PATTERN.matcher(rawEmail.trim()).matches()) {
+            throw new BadRequestException("Please enter a valid email address.");
         }
 
-        String otp = String.format("%06d", new java.util.Random().nextInt(999999));
-        user.setResetPasswordOtp(otp);
-        user.setResetPasswordOtpExpiry(java.time.LocalDateTime.now().plusSeconds(100));
-        userRepository.save(user);
-
-        try {
-            emailService.sendOtpEmail(email, otp);
-            return ResponseEntity.ok(Map.of("message", "OTP sent successfully"));
-        } catch (Exception e) {
-            String errName = e.getClass().getSimpleName();
-            String errMsg = e.getMessage() != null ? e.getMessage() : "Email delivery failed";
-            String causeMsg = e.getCause() != null ? e.getCause().getMessage() : null;
-            System.err.println("Failed to send OTP to " + email + " | name=" + errName
-                    + " | message=" + errMsg
-                    + (causeMsg != null ? " | cause=" + causeMsg : ""));
-            e.printStackTrace(System.err);
-
-            boolean isProd = "true".equalsIgnoreCase(System.getenv("RENDER"))
-                    || "production".equalsIgnoreCase(System.getenv("NODE_ENV"))
-                    || "prod".equalsIgnoreCase(System.getenv("SPRING_PROFILES_ACTIVE"));
-
-            if (!isProd) {
-                return ResponseEntity.status(502).body(Map.of(
-                        "message", "Failed to send OTP email. Please try again shortly.",
-                        "debug", Map.of("name", errName, "message", errMsg)
-                ));
-            }
-            return ResponseEntity.status(502).body(Map.of(
-                    "message", "Failed to send OTP email. Please try again shortly."
+        String clientIp = resolveClientIp(httpRequest);
+        if (!allowForgotPasswordRequest(clientIp)) {
+            return ResponseEntity.status(429).body(Map.of(
+                    "message", "Too many password reset requests. Please try again later."
             ));
         }
+
+        String normalizedEmail = rawEmail.trim().toLowerCase(Locale.ROOT);
+        User user = userRepository.findByEmail(normalizedEmail).orElse(null);
+
+        if (user != null && user.getRole() == User.Role.CUSTOMER) {
+            boolean alreadyPending = passwordResetRequestRepository
+                    .existsByCustomerIdAndStatus(user.getId(), "pending");
+            if (!alreadyPending) {
+                passwordResetRequestRepository.save(PasswordResetRequest.builder()
+                        .customer(user)
+                        .email(user.getEmail())
+                        .status("pending")
+                        .createdAt(LocalDateTime.now())
+                        .build());
+            }
+        }
+
+        return ResponseEntity.ok(Map.of(
+                "message", "If this email is registered, your request has been sent to the admin"
+        ));
     }
 
-    @PostMapping("/verify-otp")
-    public ResponseEntity<?> verifyOtp(@RequestBody Map<String, String> request) {
-        String email = request.get("email");
-        String otp = request.get("otp");
-
-        User user = userRepository.findByEmail(email).orElse(null);
-        if (user == null || user.getResetPasswordOtp() == null || !user.getResetPasswordOtp().equals(otp)) {
-            throw new BadRequestException("Invalid OTP");
+    private boolean allowForgotPasswordRequest(String ip) {
+        long now = System.currentTimeMillis();
+        Deque<Long> timestamps = forgotPasswordIpBuckets.computeIfAbsent(ip, k -> new ArrayDeque<>());
+        synchronized (timestamps) {
+            while (!timestamps.isEmpty() && now - timestamps.peekFirst() > ONE_HOUR_MS) {
+                timestamps.pollFirst();
+            }
+            if (timestamps.size() >= MAX_RESET_REQUESTS_PER_HOUR) {
+                return false;
+            }
+            timestamps.addLast(now);
+            return true;
         }
-
-        if (user.getResetPasswordOtpExpiry().isBefore(java.time.LocalDateTime.now())) {
-            throw new BadRequestException("OTP has expired");
-        }
-
-        return ResponseEntity.ok("OTP verified successfully");
     }
 
-    @PostMapping("/reset-password")
-    public ResponseEntity<?> resetPassword(@RequestBody Map<String, String> request) {
-        String email = request.get("email");
-        String otp = request.get("otp");
-        String newPassword = request.get("password");
-
-        User user = userRepository.findByEmail(email).orElse(null);
-        if (user == null || user.getResetPasswordOtp() == null || !user.getResetPasswordOtp().equals(otp)) {
-            throw new BadRequestException("Invalid verification session");
+    private String resolveClientIp(HttpServletRequest req) {
+        String forwarded = req.getHeader("X-Forwarded-For");
+        if (StringUtils.hasText(forwarded)) {
+            return forwarded.split(",")[0].trim();
         }
-
-        if (!isValidPassword(newPassword)) {
-            throw new BadRequestException("Password must be at least 8 characters long and contain uppercase, lowercase, digits, and special characters.");
-        }
-
-        if (user.getResetPasswordOtpExpiry().isBefore(java.time.LocalDateTime.now())) {
-            throw new BadRequestException("Verification expired");
-        }
-
-        user.setPassword(passwordEncoder.encode(newPassword));
-        user.setResetPasswordOtp(null);
-        user.setResetPasswordOtpExpiry(null);
-        user.setMustChangePassword(false);
-        if (user.getStatus() == User.UserStatus.PENDING) {
-            user.setStatus(User.UserStatus.ACTIVE);
-        }
-        userRepository.save(user);
-
-        return ResponseEntity.ok("Password reset successfully");
+        return req.getRemoteAddr() != null ? req.getRemoteAddr() : "unknown";
     }
 
     @PostMapping("/change-password")
@@ -234,12 +219,7 @@ public class AuthController {
         User user = userRepository.findById(currentUser.getId())
                 .orElseThrow(() -> new BadRequestException("User not found."));
 
-        if (!Boolean.TRUE.equals(user.getMustChangePassword())) {
-            if (currentPassword == null || !passwordEncoder.matches(currentPassword, user.getPassword())) {
-                throw new BadRequestException("Current password is incorrect.");
-            }
-        } else if (currentPassword != null && !currentPassword.isBlank()
-                && !passwordEncoder.matches(currentPassword, user.getPassword())) {
+        if (!StringUtils.hasText(currentPassword) || !passwordEncoder.matches(currentPassword, user.getPassword())) {
             throw new BadRequestException("Current password is incorrect.");
         }
 

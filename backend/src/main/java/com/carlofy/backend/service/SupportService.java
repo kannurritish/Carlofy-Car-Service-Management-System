@@ -8,15 +8,12 @@ import com.carlofy.backend.exception.ResourceNotFoundException;
 import com.carlofy.backend.model.*;
 import com.carlofy.backend.repository.*;
 import com.carlofy.backend.security.CustomUserDetails;
-import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,9 +54,6 @@ public class SupportService {
     private final UserRepository userRepository;
     private final ServiceRepository serviceRepository;
     private final NotificationRepository notificationRepository;
-
-    @Autowired(required = false)
-    private JavaMailSender mailSender;
 
     @Autowired(required = false)
     private SupabaseStorageService supabaseStorageService;
@@ -818,30 +812,6 @@ public class SupportService {
         if (smsEnabled && StringUtils.hasText(ticket.getContactPhone())) {
             System.out.printf("[SMS SUPPORT] To %s: %s%n", ticket.getContactPhone(), msg);
         }
-        if (mailSender != null && StringUtils.hasText(mailUsername) && StringUtils.hasText(customer.getEmail())) {
-            try {
-                MimeMessage mime = mailSender.createMimeMessage();
-                MimeMessageHelper helper = new MimeMessageHelper(mime, true, "UTF-8");
-                helper.setFrom(mailUsername, "Carlofy Support");
-                helper.setTo(customer.getEmail());
-                helper.setSubject("Carlofy Support • " + ticket.getTicketNo() + " (" + ticket.getStatus().name() + ")");
-                helper.setText(
-                        "<div style='font-family:sans-serif;max-width:480px;margin:auto;padding:24px;background:#08090c;color:#fff;border:1px solid #d9ff3f44;border-radius:16px;'>"
-                                + "<h2 style='color:#d9ff3f;font-style:italic;margin:0 0 10px;'>" + ticket.getTicketNo() + " • " + ticket.getStatus().name() + "</h2>"
-                                + "<p style='color:#e2e8f0;font-size:14px;line-height:1.6;'>" + escapeHtml(msg) + "</p>"
-                                + "</div>",
-                        true
-                );
-                mailSender.send(mime);
-            } catch (Exception ex) {
-                System.err.println("[EMAIL SUPPORT WARNING] Failed to notify customer " + customer.getEmail() + ": " + ex.getMessage());
-            }
-        }
-    }
-
-    private String escapeHtml(String s) {
-        if (s == null) return "";
-        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     private SupportDtos.CategoryDto toCategoryDto(SupportCategory c) {

@@ -8,12 +8,9 @@ import com.carlofy.backend.exception.ResourceNotFoundException;
 import com.carlofy.backend.model.*;
 import com.carlofy.backend.repository.*;
 import com.carlofy.backend.security.CustomUserDetails;
-import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,9 +44,6 @@ public class SosService {
     private final ServiceSlotRepository slotRepository;
     private final NotificationRepository notificationRepository;
     private final SosPaymentService sosPaymentService;
-
-    @Autowired(required = false)
-    private JavaMailSender mailSender;
 
     @Autowired(required = false)
     private SupabaseStorageService supabaseStorageService;
@@ -884,30 +878,6 @@ public class SosService {
         if (smsEnabled && StringUtils.hasText(sos.getContactPhone())) {
             System.out.printf("[SMS SOS] To %s: %s%n", sos.getContactPhone(), msg);
         }
-        if (mailSender != null && StringUtils.hasText(mailUsername) && StringUtils.hasText(customer.getEmail())) {
-            try {
-                MimeMessage mime = mailSender.createMimeMessage();
-                MimeMessageHelper helper = new MimeMessageHelper(mime, true, "UTF-8");
-                helper.setFrom(mailUsername, "Carlofy SOS");
-                helper.setTo(customer.getEmail());
-                helper.setSubject("Carlofy SOS Update • #" + sos.getId() + " (" + sos.getStatus().name() + ")");
-                helper.setText(
-                        "<div style='font-family:sans-serif;max-width:480px;margin:auto;padding:24px;background:#08090c;color:#fff;border:1px solid #ef444444;border-radius:16px;'>"
-                                + "<h2 style='color:#d9ff3f;font-style:italic;margin:0 0 10px;'>SOS #" + sos.getId() + " • " + sos.getStatus().name() + "</h2>"
-                                + "<p style='color:#e2e8f0;font-size:14px;line-height:1.6;'>" + escapeHtml(msg) + "</p>"
-                                + "</div>",
-                        true
-                );
-                mailSender.send(mime);
-            } catch (Exception ex) {
-                System.err.println("[EMAIL SOS WARNING] Failed to notify customer " + customer.getEmail() + ": " + ex.getMessage());
-            }
-        }
-    }
-
-    private String escapeHtml(String s) {
-        if (s == null) return "";
-        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     private SosDtos.SosServiceDto toServiceDto(SosServiceEntity s) {

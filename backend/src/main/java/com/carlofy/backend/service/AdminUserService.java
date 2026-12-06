@@ -36,7 +36,6 @@ public class AdminUserService {
     private final AddressRepository addressRepository;
     private final ServiceRepository serviceRepository;
     private final PasswordEncoder passwordEncoder;
-    private final EmailService emailService;
 
     @Transactional(readOnly = true)
     public AdminUserDtos.UserSummaryCountsDto getSummaryCounts() {
@@ -544,14 +543,7 @@ public class AdminUserService {
     }
 
     private boolean sendSetPasswordEmailSafely(String email, String otp, String label) {
-        try {
-            emailService.sendOtpEmail(email, otp);
-            return true;
-        } catch (Exception ex) {
-            System.out.printf("[DEV ADMIN USER %s] To %s | Verification OTP = %s%n",
-                    label.toUpperCase(Locale.ENGLISH), email, otp);
-            return false;
-        }
+        return false;
     }
 
     private String normalizeAndValidatePhone(String rawPhone) {

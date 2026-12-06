@@ -63,7 +63,8 @@ import { BillPaymentCard } from '../components/BillPaymentCard';
 import { AdminSosDispatch } from '../components/AdminSosDispatch';
 import { AdminSupportManager } from '../components/AdminSupportManager';
 import { AdminVideoAndTrackingManager } from '../components/AdminVideoAndTrackingManager';
-import { Video as VideoIcon } from 'lucide-react';
+import { AdminPasswordRequestsManager } from '../components/AdminPasswordRequestsManager';
+import { Video as VideoIcon, KeyRound } from 'lucide-react';
 
 interface AdminDashboardProps {
   onLogout: () => void;
@@ -72,9 +73,10 @@ interface AdminDashboardProps {
 export const AdminDashboard = ({ onLogout }: AdminDashboardProps) => {
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'sos' | 'requests' | 'mechanics' | 'users' | 'analytics' | 'pricing' | 'payments' | 'support' | 'video_tracking'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'sos' | 'requests' | 'mechanics' | 'users' | 'analytics' | 'pricing' | 'payments' | 'support' | 'video_tracking' | 'password_requests'>('dashboard');
   const [sosRequests, setSosRequests] = useState<SosRequestItem[]>([]);
   const [openSupportTicketsCount, setOpenSupportTicketsCount] = useState<number>(0);
+  const [pendingPasswordRequestsCount, setPendingPasswordRequestsCount] = useState<number>(0);
   const [statusFilter, setStatusFilter] = useState<ServiceStatus | 'ALL'>('ALL');
   const [analyticsData, setAnalyticsData] = useState<any>(null);
   const [slotSummary, setSlotSummary] = useState<DailySlotLoad[]>([]);
@@ -333,6 +335,32 @@ export const AdminDashboard = ({ onLogout }: AdminDashboardProps) => {
           <SidebarItem id="video_tracking" icon={VideoIcon} label="Video & Tracking" />
           <SidebarItem id="mechanics" icon={Wrench} label="Mechanics" />
           <SidebarItem id="users" icon={Users} label="Users" />
+          <button
+            type="button"
+            onClick={() => setActiveTab('password_requests')}
+            className={cn(
+              "w-full flex items-center justify-between px-6 py-4 rounded-2xl transition-all group",
+              activeTab === 'password_requests'
+                ? "bg-accent text-black font-black shadow-[0_0_30px_rgba(217,255,63,0.3)]"
+                : "text-slate-500 hover:text-white hover:bg-white/[0.03]"
+            )}
+          >
+            <div className="flex items-center space-x-4">
+              <KeyRound className={cn("w-5 h-5", activeTab === 'password_requests' ? "text-black" : "text-slate-500 group-hover:text-accent")} />
+              <span className="uppercase tracking-widest text-xs font-black italic">Password Requests</span>
+            </div>
+            <div className="flex items-center gap-2">
+              {pendingPasswordRequestsCount > 0 && (
+                <span className={cn(
+                  "px-2 py-0.5 rounded-full text-[10px] font-black",
+                  activeTab === 'password_requests' ? "bg-black text-accent" : "bg-accent text-black"
+                )}>
+                  {pendingPasswordRequestsCount}
+                </span>
+              )}
+              {activeTab === 'password_requests' && <ChevronRight className="w-4 h-4" />}
+            </div>
+          </button>
           <SidebarItem id="pricing" icon={BarChart3} label="Pricing Control" />
           <SidebarItem id="payments" icon={Smartphone} label="Payments & UPI" />
           <button
@@ -607,6 +635,10 @@ export const AdminDashboard = ({ onLogout }: AdminDashboardProps) => {
         )}
 
         {activeTab === 'video_tracking' && <AdminVideoAndTrackingManager />}
+
+        {activeTab === 'password_requests' && (
+          <AdminPasswordRequestsManager onPendingCountChange={setPendingPasswordRequestsCount} />
+        )}
 
         {activeTab === 'requests' && (
           <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="glass-card overflow-hidden">

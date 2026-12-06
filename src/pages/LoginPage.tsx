@@ -51,7 +51,8 @@ export const LoginPage = ({ role, isStaffLogin = false }: LoginPageProps) => {
       localStorage.setItem('user', JSON.stringify(user));
 
       const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
-      window.location.href = `${base}${getDashboardPath(user.role)}`;
+      const nextPath = user.mustChangePassword ? '/change-password' : getDashboardPath(user.role);
+      window.location.href = `${base}${nextPath}`;
     } catch (err: any) {
       if (err.code === 'ECONNABORTED') {
         setError('Server timed out while waking up. Please try again in a few seconds.');

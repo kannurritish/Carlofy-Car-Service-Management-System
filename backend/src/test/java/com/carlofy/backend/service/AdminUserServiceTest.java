@@ -33,7 +33,6 @@ class AdminUserServiceTest {
     @Mock private AddressRepository addressRepository;
     @Mock private ServiceRepository serviceRepository;
     @Mock private PasswordEncoder passwordEncoder;
-    @Mock private EmailService emailService;
 
     @InjectMocks
     private AdminUserService adminUserService;
