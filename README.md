@@ -94,7 +94,11 @@ car/
    - `SUPABASE_URL` — Base Supabase project URL (`https://<project-ref>.supabase.co`, without `/rest/v1/`)
    - `SUPABASE_SERVICE_KEY` — Supabase `service_role` key (backend only; never expose in React)
    - `GEMINI_API_KEY` — Google Gemini API key (optional, for visual diagnostics)
-   - `RESEND_API_KEY` / `EMAIL_FROM` — Resend HTTPS email API key & sender address (defaults to `Carlofy <onboarding@resend.dev>`; without a verified custom domain, Resend delivers only to the email address registered on your Resend account; falls back to SMTP locally if `RESEND_API_KEY` is unset)
+   - `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_SENDER` — Gmail API over HTTPS (OAuth2) for sending OTP emails to any customer in production (falls back to local SMTP if unset). **Google Cloud Setup**:
+     1. In Google Cloud Console, create a project and enable the **Gmail API**.
+     2. Configure **OAuth consent screen** (External), add `ritish1808@gmail.com` as a Test User, and publish (or keep in Testing for your own sender account).
+     3. Create **OAuth 2.0 Client ID** (Web application) with `https://developers.google.com/oauthplayground` as an Authorized Redirect URI.
+     4. Open [OAuth 2.0 Playground](https://developers.google.com/oauthplayground), click the gear icon → check **Use your own OAuth credentials**, enter your Client ID & Client Secret, authorize scope `https://mail.google.com/` (or `https://www.googleapis.com/auth/gmail.send`), and exchange for a **Refresh Token**.
    - `SPRING_MAIL_USERNAME` / `SPRING_MAIL_PASSWORD` — SMTP fallback credentials for local development
    - `APP_ADMIN_SEED_EMAIL` / `APP_ADMIN_SEED_PASSWORD` — Optional initial admin account credentials
    - `CLIENT_URL` — Deployed frontend origin for backend CORS (e.g. `https://carlofys.netlify.app`)
