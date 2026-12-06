@@ -94,7 +94,7 @@ car/
    - `SUPABASE_URL` — Base Supabase project URL (`https://<project-ref>.supabase.co`, without `/rest/v1/`)
    - `SUPABASE_SERVICE_KEY` — Supabase `service_role` key (backend only; never expose in React)
    - `GEMINI_API_KEY` — Google Gemini API key (optional, for visual diagnostics)
-   - `RESEND_API_KEY` / `EMAIL_FROM` — Resend HTTPS email API key & sender address for OTP delivery in production (falls back to SMTP locally if unset)
+   - `BREVO_API_KEY` / `EMAIL_FROM` — Brevo transactional email API key & single verified sender address for OTP delivery in production (falls back to SMTP locally if unset)
    - `SPRING_MAIL_USERNAME` / `SPRING_MAIL_PASSWORD` — SMTP fallback credentials for local development
    - `APP_ADMIN_SEED_EMAIL` / `APP_ADMIN_SEED_PASSWORD` — Optional initial admin account credentials
    - `CLIENT_URL` — Deployed frontend origin for backend CORS (e.g. `https://carlofys.netlify.app`)
