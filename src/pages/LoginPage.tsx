@@ -16,6 +16,7 @@ export const LoginPage = ({ role, isStaffLogin = false }: LoginPageProps) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [statusMessage, setStatusMessage] = useState('');
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
@@ -27,9 +28,23 @@ export const LoginPage = ({ role, isStaffLogin = false }: LoginPageProps) => {
     
     setLoading(true);
     setError('');
-    
+    setStatusMessage('');
+
+    const attemptLogin = () => api.post('/auth/login', { email, password });
+
     try {
-      const response = await api.post('/auth/login', { email, password });
+      let response;
+      try {
+        response = await attemptLogin();
+      } catch (firstErr: any) {
+        const isColdStartOrNetwork = firstErr.code === 'ECONNABORTED' || !firstErr.response;
+        if (!isColdStartOrNetwork) {
+          throw firstErr;
+        }
+        setStatusMessage('Server is waking up, please wait...');
+        response = await attemptLogin();
+      }
+
       const { accessToken, user } = response.data;
       
       localStorage.setItem('token', accessToken);
@@ -51,6 +66,7 @@ export const LoginPage = ({ role, isStaffLogin = false }: LoginPageProps) => {
       }
     } finally {
       setLoading(false);
+      setStatusMessage('');
     }
   };
 
@@ -155,8 +171,13 @@ export const LoginPage = ({ role, isStaffLogin = false }: LoginPageProps) => {
               </button>
             </div>
           </div>
+          {statusMessage && (
+            <p className="text-xs font-bold text-accent text-center animate-pulse">
+              {statusMessage}
+            </p>
+          )}
           <button type="submit" className="btn-primary w-full" disabled={loading}>
-            {loading ? 'Authenticating...' : 'Sign In'}
+            {loading ? (statusMessage ? 'Waking Server...' : 'Authenticating...') : 'Sign In'}
           </button>
         </form>
 

@@ -96,6 +96,8 @@ car/
    - `GEMINI_API_KEY` — Google Gemini API key (optional, for visual diagnostics)
    - `SPRING_MAIL_USERNAME` / `SPRING_MAIL_PASSWORD` — SMTP credentials (optional)
    - `APP_ADMIN_SEED_EMAIL` / `APP_ADMIN_SEED_PASSWORD` — Optional initial admin account credentials
+   - `CLIENT_URL` — Deployed frontend origin for backend CORS (e.g. `https://carlofys.netlify.app`)
+   - `VITE_API_URL` — Deployed backend API URL for the frontend build (e.g. `https://carlofy-car-service-management-system-1.onrender.com/api`)
 
 ---
 

@@ -36,6 +36,9 @@ public class SecurityConfig {
     @Value("${app.cors.allowed-origins:}")
     private String extraAllowedOrigins;
 
+    @Value("${CLIENT_URL:https://carlofys.netlify.app}")
+    private String clientUrl;
+
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
@@ -48,7 +51,7 @@ public class SecurityConfig {
             )
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                .requestMatchers("/", "/api/auth/**").permitAll()
+                .requestMatchers("/", "/api/health", "/api/auth/**").permitAll()
                 .requestMatchers("/api/contact/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/sos/media/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/support/attachments/**").permitAll()
@@ -78,15 +81,20 @@ public class SecurityConfig {
     public UrlBasedCorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowCredentials(true);
-        config.addAllowedOriginPattern("https://carlofy.netlify.app");
+        config.addAllowedOrigin("https://carlofys.netlify.app");
+        config.addAllowedOrigin("https://carlofy.netlify.app");
+        config.addAllowedOrigin("http://localhost:5173");
+        config.addAllowedOrigin("http://localhost:3000");
         config.addAllowedOriginPattern("https://ritish18089.github.io");
-        config.addAllowedOriginPattern("http://localhost:*");
         config.addAllowedOriginPattern("http://127.0.0.1:*");
         config.addAllowedOriginPattern("http://192.168.*:*");
-        if (StringUtils.hasText(extraAllowedOrigins)) {
-            for (String origin : extraAllowedOrigins.split(",")) {
-                if (StringUtils.hasText(origin)) {
-                    config.addAllowedOriginPattern(origin.trim());
+        for (String raw : new String[] { clientUrl, extraAllowedOrigins }) {
+            if (StringUtils.hasText(raw)) {
+                for (String origin : raw.split(",")) {
+                    String trimmed = origin.trim().replaceAll("/+$", "");
+                    if (StringUtils.hasText(trimmed)) {
+                        config.addAllowedOriginPattern(trimmed);
+                    }
                 }
             }
         }

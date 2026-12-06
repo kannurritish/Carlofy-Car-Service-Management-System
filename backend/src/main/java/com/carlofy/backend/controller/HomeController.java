@@ -17,4 +17,9 @@ public class HomeController {
             "version", "1.0"
         ));
     }
+
+    @GetMapping("/api/health")
+    public ResponseEntity<Map<String, String>> health() {
+        return ResponseEntity.ok(Map.of("status", "UP"));
+    }
 }
