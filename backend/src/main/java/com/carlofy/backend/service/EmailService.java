@@ -2,6 +2,7 @@ package com.carlofy.backend.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.annotation.PostConstruct;
 import jakarta.mail.MessagingException;
 import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;
@@ -57,6 +58,19 @@ public class EmailService {
 
     @Value("${spring.mail.username:}")
     private String smtpUsername;
+
+    @PostConstruct
+    public void logMailConfigStatus() {
+        boolean hasClientId = StringUtils.hasText(gmailClientId);
+        boolean hasClientSecret = StringUtils.hasText(gmailClientSecret);
+        boolean hasRefreshToken = StringUtils.hasText(gmailRefreshToken);
+        boolean hasSender = StringUtils.hasText(gmailSender);
+        String activeProvider = isGmailApiConfigured()
+                ? "Gmail API (HTTPS)"
+                : (mailSender != null && StringUtils.hasText(smtpUsername) ? "SMTP fallback" : "NONE (unconfigured)");
+        log.info("Mail provider active: {} | GMAIL_CLIENT_ID={}, GMAIL_CLIENT_SECRET={}, GMAIL_REFRESH_TOKEN={}, GMAIL_SENDER={}",
+                activeProvider, hasClientId, hasClientSecret, hasRefreshToken, hasSender);
+    }
 
     public void sendOtpEmail(String toEmail, String otp) {
         String htmlContent = String.format(

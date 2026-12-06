@@ -146,10 +146,26 @@ public class AuthController {
             emailService.sendOtpEmail(email, otp);
             return ResponseEntity.ok(Map.of("message", "OTP sent successfully"));
         } catch (Exception e) {
-            System.err.println("Failed to send OTP to " + email + ": " + e.getMessage());
+            String errName = e.getClass().getSimpleName();
+            String errMsg = e.getMessage() != null ? e.getMessage() : "Email delivery failed";
+            String causeMsg = e.getCause() != null ? e.getCause().getMessage() : null;
+            System.err.println("Failed to send OTP to " + email + " | name=" + errName
+                    + " | message=" + errMsg
+                    + (causeMsg != null ? " | cause=" + causeMsg : ""));
+            e.printStackTrace(System.err);
+
+            boolean isProd = "true".equalsIgnoreCase(System.getenv("RENDER"))
+                    || "production".equalsIgnoreCase(System.getenv("NODE_ENV"))
+                    || "prod".equalsIgnoreCase(System.getenv("SPRING_PROFILES_ACTIVE"));
+
+            if (!isProd) {
+                return ResponseEntity.status(502).body(Map.of(
+                        "message", "Failed to send OTP email. Please try again shortly.",
+                        "debug", Map.of("name", errName, "message", errMsg)
+                ));
+            }
             return ResponseEntity.status(502).body(Map.of(
-                    "message", "Failed to send OTP email. Please try again shortly.",
-                    "error", e.getMessage() != null ? e.getMessage() : "Email delivery failed"
+                    "message", "Failed to send OTP email. Please try again shortly."
             ));
         }
     }
