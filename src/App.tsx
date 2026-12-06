@@ -30,7 +30,7 @@ class AppErrorBoundary extends Component {
               onClick={() => {
                 localStorage.removeItem('user');
                 localStorage.removeItem('token');
-                window.location.href = '/login';
+                window.location.href = `${import.meta.env.BASE_URL}login`;
               }}
               className="btn-primary px-5 py-2.5 text-xs font-black uppercase"
             >
@@ -99,7 +99,7 @@ export default function App() {
 
   return (
     <AppErrorBoundary>
-      <Router>
+      <Router basename={import.meta.env.BASE_URL}>
         <div className="min-h-screen bg-transparent text-slate-100 font-sans selection:bg-accent/30">
           <main>
             <Suspense fallback={

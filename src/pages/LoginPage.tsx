@@ -35,7 +35,8 @@ export const LoginPage = ({ role, isStaffLogin = false }: LoginPageProps) => {
       localStorage.setItem('token', accessToken);
       localStorage.setItem('user', JSON.stringify(user));
 
-      window.location.href = getDashboardPath(user.role);
+      const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+      window.location.href = `${base}${getDashboardPath(user.role)}`;
     } catch (err: any) {
       if (!err.response) {
         setError('Cannot connect to server. Please ensure the backend is running.');

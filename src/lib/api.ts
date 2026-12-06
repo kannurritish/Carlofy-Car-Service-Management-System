@@ -33,8 +33,9 @@ api.interceptors.response.use(
     if (error.response?.status === 401) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
-      if (window.location.pathname !== '/login' && window.location.pathname !== '/staff/login') {
-        window.location.href = '/login';
+      const base = import.meta.env.BASE_URL || '/';
+      if (!window.location.pathname.endsWith('/login') && !window.location.pathname.endsWith('/staff/login')) {
+        window.location.href = `${base}login`;
       }
     }
     return Promise.reject(error);
