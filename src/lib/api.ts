@@ -3,10 +3,11 @@ import axios from 'axios';
 const API_BASE_URL = import.meta.env.VITE_API_URL || 
   (window.location.hostname === 'localhost' || window.location.hostname.startsWith('192.168')
     ? `http://${window.location.hostname}:8080/api`
-    : 'https://internship-1-kg8r.onrender.com/api');
+    : 'https://carlofy-car-service-management-system-1.onrender.com/api');
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
+  timeout: 30000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -30,7 +31,7 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && !error.config?.url?.includes('/auth/login')) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
       const base = import.meta.env.BASE_URL || '/';

@@ -38,8 +38,10 @@ export const LoginPage = ({ role, isStaffLogin = false }: LoginPageProps) => {
       const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
       window.location.href = `${base}${getDashboardPath(user.role)}`;
     } catch (err: any) {
-      if (!err.response) {
-        setError('Cannot connect to server. Please ensure the backend is running.');
+      if (err.code === 'ECONNABORTED') {
+        setError('Server timed out while waking up. Please try again in a few seconds.');
+      } else if (!err.response) {
+        setError('Cannot connect to server. Please check your internet or backend CORS/status.');
       } else if (typeof err.response.data === 'string') {
         setError(err.response.data);
       } else if (err.response.data?.message) {
